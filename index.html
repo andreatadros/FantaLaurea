@@ -163,8 +163,8 @@ const CONFIG = {
   SUPABASE_URL: "https://xaknszigioctikegnnxb.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_bdWIDMa6E094DxFRxuf0SQ_DUzsbozX",
   BUCKET: "prove",
-  REFRESH_MS: 8000,
-  MAX_VIDEO_MB: 28
+  REFRESH_MS: 20000,
+  MAX_VIDEO_MB: 47
 };
 
 /* ===================================================================== */
@@ -197,6 +197,7 @@ const isAdminRoute = () => location.hash.replace("#","").startsWith("pannello");
 let tab = "sfide", adminTab = "storico";
 let loaded = false, sheetOpen = false, lastSig = "";
 const sliderVals = {};
+let uploading = false, refreshing = false, previewURL = null;
 
 /* ---------- dati ---------- */
 const personById = (id) => people.find(p => p.id === id);
@@ -232,28 +233,39 @@ async function loadStatic(){
   if (c.error) throw c.error;
   challenges = c.data;
 }
+async function allRows(makeQuery){
+  const rows = [], size = 500;
+  for(let offset=0;;offset+=size){
+    const {data,error} = await makeQuery().range(offset,offset+size-1);
+    if(error) throw error;
+    rows.push(...(data || []));
+    if(!data || data.length<size) return rows;
+  }
+}
 async function loadLive(){
-  const [pe, pr, pp, st] = await Promise.all([
-    sb.from("people").select("id,name,sort,claimed").order("name"),
-    sb.from("proofs").select("*").order("created_at", { ascending:false }).limit(3000),
-    sb.from("proof_people").select("*").limit(10000),
+  const [pe,pr,pp,st] = await Promise.all([
+    allRows(()=>sb.from("people").select("id,name,sort,claimed").order("name").order("id")),
+    allRows(()=>sb.from("proofs").select("*").order("created_at",{ascending:false}).order("id")),
+    allRows(()=>sb.from("proof_people").select("*").order("proof_id").order("person_id")),
     sb.from("app_state").select("*").eq("id",1).maybeSingle()
   ]);
-  if (pe.error) throw pe.error; if (pr.error) throw pr.error; if (pp.error) throw pp.error;
-  people = pe.data || [];
-  proofs = pr.data || []; links = pp.data || [];
-  if (st.data) state = st.data;
+  if(st.error) throw st.error;
+  people=pe; proofs=pr; links=pp;
+  if(st.data) state=st.data;
 }
-async function refresh(force = false){
+async function refresh(force=false){
+  if(refreshing){ if(force) setTimeout(()=>refresh(true),500); return; }
+  if(!force && (document.hidden || sheetOpen || uploading || saving)) return;
+  refreshing=true;
   try {
     await loadLive();
-    const sig = JSON.stringify([proofs.map(s => s.id + s.status + s.points), links.length, people.length, state]);
-    if (sheetOpen) return;
-    if (!force && sig === lastSig) return;
-    lastSig = sig;
-    if (!force && isAdminRoute() && adminPin && adminTab === "impost") return;
+    const sig=JSON.stringify([proofs,links,people,state]);
+    if(sheetOpen || uploading) return;
+    if(!force && (sig===lastSig || document.activeElement?.matches('input,textarea,select') || document.querySelector('video:not([paused])') && [...document.querySelectorAll('video')].some(v=>!v.paused) || (isAdminRoute() && adminTab==='impost'))) return;
+    lastSig=sig;
     render();
-  } catch(e){ console.warn(e); }
+  } catch(e){ console.warn(e); if(force) toast('Aggiornamento non riuscito: riprova'); }
+  finally { refreshing=false; }
 }
 
 /* ---------- avvio ---------- */
@@ -273,13 +285,14 @@ async function boot(){
   loaded = true;
   if (me && !personById(me.id)) { me = null; store.del("fl_me"); }
   render();
-  setInterval(refresh, CONFIG.REFRESH_MS);
+  setInterval(()=>refresh(), CONFIG.REFRESH_MS);
+  window.addEventListener("beforeunload", e=>{if(uploading){e.preventDefault();e.returnValue="";}});
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   window.addEventListener("hashchange", render);
 }
 
 function render(){
-  if (!loaded) return;
+  if (!loaded || uploading) return;
   if (isAdminRoute()) return renderAdmin();
   if (!me) return renderLogin();
   renderMe();
@@ -481,7 +494,7 @@ function openChallenge(c){
     ${!canSend && prev ? `<div class="preview">${prev}</div>` : ""}
     ${canSend ? `
       <label class="filebtn">📤 Scegli o scatta ${c.kind === "video" ? "il video" : "la foto"}
-        <input type="file" id="file" accept="image/*,video/*"></label>
+        <input type="file" id="file" accept="${c.kind === "video" ? "video/*" : "image/*"}"></label>
       <div id="pv"></div>
       <h2 class="sec" style="margin-top:18px">C'era qualcun altro? Segnalo <span id="cnt"></span></h2>
       <div class="search"><input id="q" type="text" placeholder="🔎 Cerca un nome" autocomplete="off"></div>
@@ -510,9 +523,9 @@ function openChallenge(c){
       .sort((a,b) => (b.id === me.id) - (a.id === me.id) || sel.has(b.id) - sel.has(a.id) || a.name.localeCompare(b.name));
     $("#pl").innerHTML = list.map(p => {
       const isMe = p.id === me.id, dis = busy.has(p.id) && !isMe, on = sel.has(p.id);
-      return `<button class="pitem ${on ? "on" : ""}" data-id="${esc(p.id)}" ${dis || isMe ? "disabled" : ""}>
+      return `<button class="pitem ${on ? "on" : ""}" data-id="${esc(p.id)}" ${isMe ? "disabled" : ""}>
         <span class="box">${on ? "✓" : ""}</span><b>${esc(p.name)}</b>
-        ${isMe ? `<span class="why">tu</span>` : dis ? `<span class="why">già fatta</span>` : p.khadem ? `<span class="why">khadem</span>` : ""}</button>`;
+        ${isMe ? `<span class="why">tu</span>` : dis ? `<span class="why">già premiato · 0 pt</span>` : p.khadem ? `<span class="why">khadem</span>` : ""}</button>`;
     }).join("");
     $("#pl").querySelectorAll(".pitem:not([disabled])").forEach(b => b.onclick = () => {
       const id = b.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); draw();
@@ -523,21 +536,29 @@ function openChallenge(c){
 
   $("#file").onchange = (e) => {
     picked = e.target.files[0] || null;
+    if (previewURL) { URL.revokeObjectURL(previewURL); previewURL=null; }
+    if (picked && !picked.type.startsWith(c.kind === "video" ? "video/" : "image/")){ toast("Scegli il tipo di file richiesto dalla sfida",4000); picked=null; e.target.value=""; }
     if (picked && picked.type.startsWith("video/") && picked.size > CONFIG.MAX_VIDEO_MB * 1024 * 1024){
-      toast(`Video troppo pesante: max 15 secondi!`, 4000);
+      toast(`Video troppo pesante: massimo ${CONFIG.MAX_VIDEO_MB} MiB`, 4000);
       picked = null; e.target.value = "";
     }
+    if(picked) previewURL=URL.createObjectURL(picked);
     $("#pv").innerHTML = picked ? `<div class="preview">${picked.type.startsWith("video/")
-      ? `<video src="${URL.createObjectURL(picked)}" controls playsinline></video>` : `<img src="${URL.createObjectURL(picked)}" alt="">`}</div>` : "";
+      ? `<video src="${previewURL}" controls playsinline></video>` : `<img src="${previewURL}" alt="">`}</div>` : "";
     updateBtn();
   };
   $("#send").onclick = async () => {
-    if (!picked || sel.size < c.min_people) return;
+    if (uploading || !picked || sel.size < c.min_people) return;
+    uploading=true;
+    const controls=[...document.querySelectorAll("#sheetRoot input,#sheetRoot textarea,#sheetRoot button")];
+    const previous=controls.map(x=>x.disabled);
+    controls.forEach(x=>x.disabled=true);
     const btn = $("#send"); btn.disabled = true;
     const prog = $("#prog");
     try {
       prog.textContent = "Preparo il file…";
       const blob = await shrinkImage(picked);
+      if(blob.size > CONFIG.MAX_VIDEO_MB*1024*1024) throw new Error("File troppo grande: massimo 47 MiB");
       const ext = extFor(blob.type || picked.type, picked.name);
       const path = `${c.id}/${uid()}.${ext}`;
       prog.textContent = "Caricamento in corso… non chiudere la pagina";
@@ -549,13 +570,14 @@ function openChallenge(c){
         p_path: path, p_type: blob.type || picked.type, p_note: $("#note").value.trim()
       });
       if (error) throw error;
-      closeSheet(); toast(`Fatto! +${c.max_points} punti 🎉`);
+      uploading=false; closeSheet(); toast(`Fatto! +${c.max_points} punti 🎉`);
       await refresh(true);
     } catch(e){
+      uploading=false; controls.forEach((x,i)=>x.disabled=previous[i]);
       prog.textContent = ""; btn.disabled = false;
       const m = errMsg(e);
       if (/codice personale/i.test(m)) { toast("Codice non valido: rientra"); me = null; store.del("fl_me"); closeSheet(); render(); }
-      else { toast("Invio non riuscito: " + m, 5000); await loadLive(); }
+      else { toast("Invio non riuscito: " + m, 5000); try { await loadLive(); } catch {} }
     }
   };
 }
@@ -628,7 +650,7 @@ function renderGallery(asAdmin = false){
   const chunk = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
   const groups = [
     ...chunk(photos, 20).map((g, i) => ({ ids: g.map(x => x.id), label: `📷 Foto ${i*20+1}–${i*20+g.length}` })),
-    ...chunk(videos, 5).map((g, i) => ({ ids: g.map(x => x.id), label: `🎥 Video ${i*5+1}–${i*5+g.length}` }))
+    ...chunk(videos, 2).map((g, i) => ({ ids: g.map(x => x.id), label: `🎥 Video ${i*2+1}–${i*2+g.length}` }))
   ];
   $("#app").innerHTML = list.length ? `
     <h2 class="sec">Salva sul telefono</h2>
@@ -651,6 +673,7 @@ function renderGallery(asAdmin = false){
 
 // Salvataggio in due tocchi: 1) scarica i file  2) apre il menu Condividi (iPhone lo vuole subito dopo un tocco)
 const prepared = new Map();
+let saving = false;
 function fileNameFor(s, blob){
   const c = chById(s.challenge_id) || { title: "Bonus" };
   const ext = extFor(blob.type || s.file_type, s.file_path);
@@ -676,6 +699,8 @@ async function saveFlow(btn){
   }
   const ids = key.split(",");
   const items = ids.map(id => proofs.find(p => p.id === id)).filter(Boolean);
+  if(saving) return;
+  saving=true;
   const old = btn.textContent; btn.disabled = true;
   try {
     const files = [];
@@ -686,11 +711,11 @@ async function saveFlow(btn){
       const blob = await r.blob();
       files.push(new File([blob], fileNameFor(items[i], blob), { type: blob.type || items[i].file_type || "application/octet-stream" }));
     }
-    prepared.set(key, files);
+    prepared.clear(); prepared.set(key, files);
     btn.textContent = "💾 Salva ora"; btn.classList.remove("ghost"); btn.classList.add("siena");
   } catch(e) {
     btn.textContent = old; toast("Errore: " + errMsg(e), 4000);
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = false; saving=false; }
 }
 
 /* ===== GIUDICE ===== */
@@ -720,12 +745,14 @@ function renderAdmin(){
   }
   const pending = proofs.filter(s => s.status === "pending").sort((a,b) => new Date(a.created_at) - new Date(b.created_at));
   setTabs([
+    ...(pending.length ? [{k:"pending",ic:"⏳",label:"In attesa",badge:pending.length}] : []),
         { k:"classifica", ic:"🏆", label:"Classifica" },
     { k:"storico", ic:"🗂️", label:"Prove" },
     { k:"galleria", ic:"🖼️", label:"Galleria" },
     { k:"impost", ic:"⚙️", label:"Gestione" }
   ], adminTab, (k) => { adminTab = k; render(); });
 
+  if(adminTab === "pending" && !pending.length) adminTab="storico";
   if (adminTab === "classifica") { $("#app").innerHTML = renderBoard(true); return; }
   if (adminTab === "storico") return renderHistory();
   if (adminTab === "galleria") return renderGallery(true);
@@ -854,6 +881,8 @@ function openSheet(html){
   document.body.style.overflow = "hidden";
 }
 function closeSheet(){
+  if(uploading) return toast("Caricamento in corso, attendi");
+  if(previewURL){ URL.revokeObjectURL(previewURL); previewURL=null; }
   sheetOpen = false; $("#sheetRoot").innerHTML = ""; document.body.style.overflow = ""; render();
 }
 
