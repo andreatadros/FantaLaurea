@@ -234,7 +234,7 @@ async function loadStatic(){
 }
 async function loadLive(){
   const [pe, pr, pp, st] = await Promise.all([
-    sb.from("people").select("id,name,sort").order("name"),
+    sb.from("people").select("id,name,sort,claimed").order("name"),
     sb.from("proofs").select("*").order("created_at", { ascending:false }).limit(3000),
     sb.from("proof_people").select("*").limit(10000),
     sb.from("app_state").select("*").eq("id",1).maybeSingle()
@@ -317,10 +317,10 @@ function renderLogin(){
     <div class="card" style="margin-top:16px">
       <h2 style="font-size:22px">Benvenuto alla festa! 🎓</h2>
       <p class="muted small" style="margin:4px 0 12px">Gioca al FantaLaurea: fai le sfide, carica foto e video e scala la classifica. Chi vince… lo scopri a fine serata!</p>
-      <button class="btn siena block" id="newbtn">✨ Prima volta? Iscriviti</button>
-      <h2 class="sec" style="margin-top:18px">Già iscritto? Trova il tuo nome</h2>
+      <h2 class="sec" style="margin-top:6px">Trova il tuo nome e toccalo</h2>
       <div class="search"><input id="q" type="text" placeholder="🔎 Cerca il tuo nome" autocomplete="off"></div>
       <div class="plist" id="pl"></div>
+      <button class="btn ghost block" id="newbtn" style="margin-top:14px">Non trovi il tuo nome? Iscriviti</button>
     </div>
     <p class="center small muted" style="margin-top:18px">Organizzatore? <a href="#pannello">Pannello</a></p>`;
   $("#newbtn").onclick = askRegister;
@@ -328,14 +328,40 @@ function renderLogin(){
     const q = $("#q").value.trim().toLowerCase();
     const list = people.filter(p => p.name.toLowerCase().includes(q));
     $("#pl").innerHTML = list.map(p => `
-      <button class="pitem" data-id="${esc(p.id)}"><span class="avatar" style="background:${colorFor(p.id)}">${esc(initials(p.name))}</span><b>${esc(p.name)}</b></button>`).join("")
-      || `<div class="empty small">${people.length ? "Nessun nome trovato." : "Ancora nessun iscritto: sii il primo!"}</div>`;
-    $("#pl").querySelectorAll(".pitem").forEach(b => b.onclick = () => askCode(personById(b.dataset.id)));
+      <button class="pitem" data-id="${esc(p.id)}"><span class="avatar" style="background:${colorFor(p.id)}">${esc(initials(p.name))}</span><b>${esc(p.name)}</b>${p.claimed ? "" : `<span class="why">tocca per iniziare</span>`}</button>`).join("")
+      || `<div class="empty small">${people.length ? "Nessun nome trovato: iscriviti qui sotto." : "Ancora nessun nome: iscriviti qui sotto!"}</div>`;
+    $("#pl").querySelectorAll(".pitem").forEach(b => b.onclick = () => { const p = personById(b.dataset.id); p.claimed ? askCode(p) : askClaim(p); });
   };
   $("#q").oninput = draw; draw();
 }
+function askClaim(p){
+  openSheet(`<div class="center"><span class="avatar" style="background:${colorFor(p.id)};width:64px;height:64px;font-size:24px;margin:0 auto">${esc(initials(p.name))}</span>
+    <h3 style="margin-top:10px">Ciao ${esc(p.name)}! 👋</h3><p class="muted">È la prima volta: scegli un PIN di 4 cifre.<br>Ti servirà per rientrare, quindi ricordatelo!</p></div>
+    <input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="PIN" style="text-align:center;font-size:24px;letter-spacing:6px">
+    <div class="row" style="margin-top:12px"><button class="btn ghost" style="flex:1" id="no">Non sono io</button>
+    <button class="btn siena" style="flex:2" id="go">Inizia a giocare</button></div>`);
+  const inp = $("#code"); setTimeout(() => inp?.focus(), 50);
+  $("#no").onclick = closeSheet;
+  const go = async () => {
+    const pin = inp.value.trim();
+    if (!/^\d{4}$/.test(pin)) return toast("Il PIN deve essere di 4 cifre");
+    $("#go").disabled = true;
+    const { error } = await sb.rpc("claim_person", { p_code: partyCode, p_person: p.id, p_pin: pin });
+    $("#go").disabled = false;
+    if (error) {
+      const m = errMsg(error);
+      if (/codice festa/i.test(m)) { partyCode = ""; store.del("fl_code"); closeSheet(); return render(); }
+      if (/già un PIN/i.test(m)) { p.claimed = true; closeSheet(); toast(m, 4000); return askCode(p); }
+      return toast(m, 4000);
+    }
+    p.claimed = true;
+    me = { id: p.id, code: pin }; store.set("fl_me", me); closeSheet(); tab = "sfide"; render();
+    toast(`Benvenuto ${p.name.split(" ")[0]}! Ricordati il PIN: ${pin}`, 4500);
+  };
+  $("#go").onclick = go; inp.onkeydown = (e) => { if (e.key === "Enter") go(); };
+}
 function askRegister(){
-  openSheet(`<h3>Iscriviti al FantaLaurea</h3>
+  openSheet(`<h3>Non sei nella lista? Iscriviti</h3>
     <p class="muted small">Scrivi il tuo nome (se c'è già, aggiungi l'iniziale del cognome) e scegli un PIN di 4 cifre: ti servirà per rientrare.</p>
     <input id="rn" type="text" maxlength="30" autocomplete="off" placeholder="Nome (es. Marco R.)" style="margin-top:8px">
     <input id="rp" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="PIN di 4 cifre" style="margin-top:10px;text-align:center;font-size:22px;letter-spacing:6px">
