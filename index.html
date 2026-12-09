@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5c1620">
+<title>FantaLaurea · 10 dicembre</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  /* ====== Stile: bordeaux e oro, come la tesi ====== */
+  :root{
+    --ink:#1b1b1b; --paper:#faf7f2; --card:#ffffff; --line:#e7e1d8;
+    --siena:#7a1f2b; --siena-d:#5c1620; --gold:#c9a227; --muted:#6f6a63;
+    --ok:#188038; --warn:#b06000; --bad:#c5221f;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--paper);color:var(--ink);
+    font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-tap-highlight-color:transparent}
+  button,input,textarea,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:640px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+
+  /* header */
+  header.top{position:sticky;top:0;z-index:10;color:#fff;
+    background:linear-gradient(135deg,#5c1620,#7a1f2b);border-bottom:3px solid #c9a227}
+  header.top .bar{max-width:640px;margin:0 auto;padding:14px 16px 12px;display:flex;align-items:center;gap:12px}
+  .logo{font-weight:800;letter-spacing:.5px;font-size:20px;line-height:1}
+  .logo small{display:block;font-weight:500;font-size:12px;opacity:.75;letter-spacing:0;margin-top:3px}
+  .balzana{width:26px;height:26px;border-radius:6px;overflow:hidden;flex:none;border:2px solid #fff;
+    background:linear-gradient(180deg,#fff 0 50%,#000 50% 100%)}
+  .spacer{flex:1}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;
+    background:rgba(255,255,255,.12);color:#fff;font-size:14px;font-weight:600;border:0}
+  .teamdot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+
+  /* tabs */
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid var(--line);
+    padding-bottom:env(safe-area-inset-bottom)}
+  nav.tabs .in{max-width:640px;margin:0 auto;display:flex}
+  nav.tabs button{flex:1;border:0;background:none;padding:10px 4px 12px;font-size:12px;font-weight:600;color:var(--muted);
+    display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+  nav.tabs button .ic{font-size:22px;line-height:1}
+  nav.tabs button.on{color:var(--siena)}
+  .badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--bad);color:#fff;border-radius:999px;
+    font-size:11px;padding:1px 6px;min-width:18px}
+
+  h1,h2,h3{margin:0}
+  h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:22px 4px 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  .row{display:flex;align-items:center;gap:10px}
+  .btn{border:0;border-radius:12px;padding:12px 16px;font-weight:700;background:var(--ink);color:#fff}
+  .btn.siena{background:var(--siena)}
+  .btn.ghost{background:#efe9e0;color:var(--ink)}
+  .btn.ok{background:var(--ok)} .btn.bad{background:var(--bad)}
+  .btn:disabled{opacity:.5}
+  .btn.block{width:100%}
+  input[type=text],input[type=password],input[type=number],textarea,select{
+    width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+  textarea{resize:vertical;min-height:70px}
+
+  /* hero */
+  .hero{margin-top:16px;border-radius:var(--radius);padding:18px;color:#fff;position:relative;overflow:hidden}
+  .hero .pts{font-size:44px;font-weight:800;line-height:1}
+  .hero .lbl{opacity:.85;font-size:14px}
+  .progress{height:8px;border-radius:99px;background:rgba(255,255,255,.3);margin-top:14px;overflow:hidden}
+  .progress i{display:block;height:100%;background:#fff;border-radius:99px}
+  .banner{margin-top:12px;background:#fff6e5;border:1px solid #f4d9a6;color:#6b4300;border-radius:12px;padding:10px 12px;font-size:14px}
+
+  /* challenge list */
+  .ch{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;border:1px solid var(--line);
+    background:#fff;border-radius:14px;padding:14px;margin-bottom:8px}
+  .ch .ico{font-size:22px;width:28px;text-align:center;flex:none}
+  .ch .t{font-weight:700}
+  .ch .d{font-size:13px;color:var(--muted)}
+  .ch .r{margin-left:auto;text-align:right;flex:none}
+  .pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+  .p-todo{background:#f1ede6;color:var(--muted)}
+  .p-pend{background:#fff1d6;color:var(--warn)}
+  .p-ok{background:#e3f3e7;color:var(--ok)}
+  .p-bad{background:#fde7e6;color:var(--bad)}
+  .maxp{font-size:12px;color:var(--muted);margin-top:4px}
+
+  /* leaderboard */
+  .lb{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:#fff;border:1px solid var(--line);margin-bottom:8px}
+  .lb .pos{font-weight:800;width:28px;text-align:center;font-size:18px}
+  .lb .nm{font-weight:700}
+  .lb .bar{height:6px;border-radius:99px;margin-top:6px;background:#efe9e0;overflow:hidden}
+  .lb .bar i{display:block;height:100%}
+  .lb .sc{margin-left:auto;font-weight:800;font-size:20px}
+  .lb.me{outline:2px solid var(--siena)}
+
+  /* gallery */
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .tile{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .tile .m{aspect-ratio:1/1;background:#ddd;display:block;width:100%;object-fit:cover}
+  .tile .c{padding:8px 10px;font-size:12px}
+  .tile .c b{display:block;font-size:13px}
+
+  /* sheet */
+  .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+  .sheet{background:var(--paper);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;
+    padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
+  .sheet .grab{width:44px;height:5px;border-radius:9px;background:#d6cfc4;margin:0 auto 12px}
+  .sheet h3{font-size:22px;margin-bottom:4px}
+  .preview{margin-top:12px;border-radius:14px;overflow:hidden;background:#000}
+  .preview img,.preview video{display:block;width:100%;max-height:50vh;object-fit:contain}
+  .filebtn{display:flex;align-items:center;justify-content:center;gap:8px;border:2px dashed #cdbfae;border-radius:14px;
+    padding:18px;background:#fff;font-weight:700;color:var(--siena-d);margin-top:14px}
+  .filebtn input{display:none}
+
+  /* admin */
+  .rev{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-bottom:12px}
+  .rev .media{background:#000}
+  .rev .media img,.rev .media video{display:block;width:100%;max-height:60vh;object-fit:contain}
+  .rev .body{padding:12px 14px}
+  .range{width:100%}
+  .seg{display:flex;background:#efe9e0;border-radius:12px;padding:4px;gap:4px;margin-top:14px}
+  .seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px;font-weight:700;font-size:14px;color:var(--muted)}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+  .teams{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+  .teambtn{border:0;border-radius:16px;padding:18px 12px;color:#fff;font-weight:800;font-size:18px;text-align:center}
+  .teambtn .e{font-size:34px;display:block;margin-bottom:4px}
+
+  .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:99;max-width:90vw;text-align:center}
+  .empty{text-align:center;padding:28px 12px;color:var(--muted)}
+  .center{text-align:center}
+  /* v2: scelta persone */
+  .search{position:sticky;top:0;background:var(--paper);padding:8px 0;z-index:2}
+  .plist{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+  .pitem{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;text-align:left;width:100%}
+  .pitem .box{width:22px;height:22px;border-radius:6px;border:2px solid #cdbfae;flex:none;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff}
+  .pitem.on{border-color:var(--siena);background:#fbf2ec}
+  .pitem.on .box{background:var(--siena);border-color:var(--siena)}
+  .pitem:disabled{opacity:.45}
+  .pitem .why{margin-left:auto;font-size:12px;color:var(--muted)}
+  .avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:none;font-size:14px}
+  .names{font-size:13px;color:var(--muted);margin-top:4px}
+  .stick{position:sticky;bottom:0;background:var(--paper);padding-top:10px}
+</style>
+</head>
+<body>
+<header class="top"><div class="bar">
+  <div style="font-size:26px;line-height:1" aria-hidden="true">🎓</div>
+  <div class="logo">FantaLaurea<small>La festa del dottore · 10 dicembre</small></div>
+  <div class="spacer"></div>
+  <div id="hdrRight"></div>
+</div></header>
+<main class="wrap" id="app"><div class="empty">Caricamento…</div></main>
+<nav class="tabs" id="tabs" hidden><div class="in" id="tabsIn"></div></nav>
+<div id="sheetRoot"></div>
+
+<script>
+/* =====================================================================
+   CONFIGURAZIONE — dati del progetto Supabase
+   ===================================================================== */
+const CONFIG = {
+  SUPABASE_URL: "https://xaknszigioctikegnnxb.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_bdWIDMa6E094DxFRxuf0SQ_DUzsbozX",
+  BUCKET: "prove",
+  REFRESH_MS: 8000,
+  MAX_VIDEO_MB: 28
+};
+
+/* ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+function toast(msg, ms = 2600){
+  document.querySelectorAll(".toast").forEach(x => x.remove());
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), ms);
+}
+function errMsg(e){ return (e && (e.message || e.error_description || e.error)) || "Errore di rete, riprova"; }
+const COLORS = ["#a0522d","#d93025","#e8710a","#d4a017","#188038","#0b8fa8","#1a73e8","#7b5ea7","#c2185b","#5d4037"];
+const colorFor = (id) => COLORS[[...String(id)].reduce((a,c) => a + c.charCodeAt(0), 0) % COLORS.length];
+const initials = (n) => String(n || "?").split(/\s+/).map(x => x[0]).join("").slice(0,2).toUpperCase();
+
+let sb = null;
+let people = [], challenges = [], proofs = [], links = [], state = { leaderboard_hidden:false, message:"" };
+const urlCode = new URLSearchParams(location.search).get("c");
+if (urlCode) store.set("fl_code", urlCode);
+let partyCode = store.get("fl_code") || "";
+let me = store.get("fl_me");              // {id, code}
+let adminPin = null;
+try { adminPin = sessionStorage.getItem("fl_pin"); } catch {}
+const isAdminRoute = () => location.hash.replace("#","").startsWith("pannello");
+let tab = "sfide", adminTab = "storico";
+let loaded = false, sheetOpen = false, lastSig = "";
+const sliderVals = {};
+
+/* ---------- dati ---------- */
+const personById = (id) => people.find(p => p.id === id);
+const chById = (id) => challenges.find(c => c.id === id);
+// le sfide segrete non si mostrano a chi è entrato come khadem
+const iAmKhadem = () => !!(me && personById(me.id)?.khadem);
+const visibleChallenges = () => iAmKhadem() ? challenges.filter(c => !c.secret) : challenges;
+const fileUrl = (p) => p ? sb.storage.from(CONFIG.BUCKET).getPublicUrl(p).data.publicUrl : "";
+const proofPeople = (proofId) => links.filter(l => l.proof_id === proofId).map(l => l.person_id);
+const namesOf = (ids) => ids.map(id => personById(id)?.name || "?").join(", ");
+// stato di una persona per una sfida: la prova più recente in cui compare
+function personStatus(pid, chId){
+  const mine = links.filter(l => l.person_id === pid).map(l => l.proof_id);
+  return proofs.filter(p => p.challenge_id === chId && mine.includes(p.id))
+               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at))[0];
+}
+function scores(includeKhoddam = false){
+  const pts = {}, done = {};
+  people.forEach(p => { pts[p.id] = 0; done[p.id] = 0; });
+  const byId = Object.fromEntries(proofs.map(p => [p.id, p]));
+  links.forEach(l => {
+    const p = byId[l.proof_id];
+    if (p && p.status === "approved" && pts[l.person_id] !== undefined){
+      pts[l.person_id] += p.points; if (p.challenge_id) done[l.person_id] += 1;
+    }
+  });
+  return people.map(p => ({ ...p, pts: pts[p.id], done: done[p.id] })).filter(p => !p.khadem || includeKhoddam)
+               .sort((a,b) => b.pts - a.pts || b.done - a.done || a.name.localeCompare(b.name));
+}
+
+async function loadStatic(){
+  const c = await sb.from("challenges").select("*").order("sort");
+  if (c.error) throw c.error;
+  challenges = c.data;
+}
+async function loadLive(){
+  const [pe, pr, pp, st] = await Promise.all([
+    sb.from("people").select("id,name,sort").order("name"),
+    sb.from("proofs").select("*").order("created_at", { ascending:false }).limit(3000),
+    sb.from("proof_people").select("*").limit(10000),
+    sb.from("app_state").select("*").eq("id",1).maybeSingle()
+  ]);
+  if (pe.error) throw pe.error; if (pr.error) throw pr.error; if (pp.error) throw pp.error;
+  people = pe.data || [];
+  proofs = pr.data || []; links = pp.data || [];
+  if (st.data) state = st.data;
+}
+async function refresh(force = false){
+  try {
+    await loadLive();
+    const sig = JSON.stringify([proofs.map(s => s.id + s.status + s.points), links.length, people.length, state]);
+    if (sheetOpen) return;
+    if (!force && sig === lastSig) return;
+    lastSig = sig;
+    if (!force && isAdminRoute() && adminPin && adminTab === "impost") return;
+    render();
+  } catch(e){ console.warn(e); }
+}
+
+/* ---------- avvio ---------- */
+async function boot(){
+  if (!window.supabase || CONFIG.SUPABASE_URL.startsWith("INCOLLA")){
+    $("#app").innerHTML = `<div class="card" style="margin-top:16px"><b>Configurazione mancante</b>
+      <p class="muted">Incolla Project URL e chiave di Supabase in CONFIG.</p></div>`;
+    return;
+  }
+  sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { auth:{ persistSession:false } });
+  try { await loadStatic(); await loadLive(); }
+  catch(e){
+    $("#app").innerHTML = `<div class="card" style="margin-top:16px"><b>Non riesco a collegarmi</b>
+      <p class="muted">${esc(errMsg(e))}</p><button class="btn" onclick="location.reload()">Riprova</button></div>`;
+    return;
+  }
+  loaded = true;
+  if (me && !personById(me.id)) { me = null; store.del("fl_me"); }
+  render();
+  setInterval(refresh, CONFIG.REFRESH_MS);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  window.addEventListener("hashchange", render);
+}
+
+function render(){
+  if (!loaded) return;
+  if (isAdminRoute()) return renderAdmin();
+  if (!me) return renderLogin();
+  renderMe();
+}
+function setTabs(list, current, onPick){
+  $("#tabs").hidden = false;
+  $("#tabsIn").innerHTML = list.map(t =>
+    `<button data-k="${t.k}" class="${t.k === current ? "on" : ""}"><span class="ic">${t.ic}</span>${t.label}${t.badge ? `<span class="badge">${t.badge}</span>` : ""}</button>`
+  ).join("");
+  $("#tabsIn").querySelectorAll("button").forEach(b => b.onclick = () => { onPick(b.dataset.k); window.scrollTo(0,0); });
+}
+
+/* ===== LOGIN ===== */
+function renderLogin(){
+  $("#tabs").hidden = true; $("#hdrRight").innerHTML = "";
+  if (!partyCode){
+    $("#app").innerHTML = `
+      <div class="card" style="margin-top:16px">
+        <h2 style="font-size:22px">Benvenuto alla festa! 🎓</h2>
+        <p class="muted small" style="margin:4px 0 12px">Scansiona il QR sul tavolo, oppure scrivi il codice della festa.</p>
+        <input id="pc" type="text" autocomplete="off" maxlength="12" placeholder="Codice festa" style="text-align:center;font-size:22px;letter-spacing:4px">
+        <button class="btn siena block" id="pgo2" style="margin-top:12px">Avanti</button>
+      </div>`;
+    const go = async () => {
+      const v = $("#pc").value.trim().toLowerCase(); if (!v) return;
+      const { data, error } = await sb.rpc("check_code", { p_code: v });
+      if (error) return toast(errMsg(error));
+      if (!data) return toast("Codice sbagliato");
+      partyCode = v; store.set("fl_code", v); renderLogin();
+    };
+    $("#pgo2").onclick = go; $("#pc").onkeydown = (e) => { if (e.key === "Enter") go(); };
+    return;
+  }
+  $("#app").innerHTML = `
+    <div class="card" style="margin-top:16px">
+      <h2 style="font-size:22px">Benvenuto alla festa! 🎓</h2>
+      <p class="muted small" style="margin:4px 0 12px">Gioca al FantaLaurea: fai le sfide, carica foto e video e scala la classifica. Chi vince… lo scopri a fine serata!</p>
+      <button class="btn siena block" id="newbtn">✨ Prima volta? Iscriviti</button>
+      <h2 class="sec" style="margin-top:18px">Già iscritto? Trova il tuo nome</h2>
+      <div class="search"><input id="q" type="text" placeholder="🔎 Cerca il tuo nome" autocomplete="off"></div>
+      <div class="plist" id="pl"></div>
+    </div>
+    <p class="center small muted" style="margin-top:18px">Organizzatore? <a href="#pannello">Pannello</a></p>`;
+  $("#newbtn").onclick = askRegister;
+  const draw = () => {
+    const q = $("#q").value.trim().toLowerCase();
+    const list = people.filter(p => p.name.toLowerCase().includes(q));
+    $("#pl").innerHTML = list.map(p => `
+      <button class="pitem" data-id="${esc(p.id)}"><span class="avatar" style="background:${colorFor(p.id)}">${esc(initials(p.name))}</span><b>${esc(p.name)}</b></button>`).join("")
+      || `<div class="empty small">${people.length ? "Nessun nome trovato." : "Ancora nessun iscritto: sii il primo!"}</div>`;
+    $("#pl").querySelectorAll(".pitem").forEach(b => b.onclick = () => askCode(personById(b.dataset.id)));
+  };
+  $("#q").oninput = draw; draw();
+}
+function askRegister(){
+  openSheet(`<h3>Iscriviti al FantaLaurea</h3>
+    <p class="muted small">Scrivi il tuo nome (se c'è già, aggiungi l'iniziale del cognome) e scegli un PIN di 4 cifre: ti servirà per rientrare.</p>
+    <input id="rn" type="text" maxlength="30" autocomplete="off" placeholder="Nome (es. Marco R.)" style="margin-top:8px">
+    <input id="rp" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="PIN di 4 cifre" style="margin-top:10px;text-align:center;font-size:22px;letter-spacing:6px">
+    <div class="row" style="margin-top:12px"><button class="btn ghost" style="flex:1" id="no">Annulla</button>
+    <button class="btn siena" style="flex:2" id="go">Iscriviti</button></div>`);
+  setTimeout(() => $("#rn")?.focus(), 50);
+  $("#no").onclick = closeSheet;
+  $("#go").onclick = async () => {
+    const name = $("#rn").value.trim(), pin = $("#rp").value.trim();
+    if (name.length < 2) return toast("Scrivi il tuo nome");
+    if (!/^\d{4}$/.test(pin)) return toast("Il PIN deve essere di 4 cifre");
+    $("#go").disabled = true;
+    const { data, error } = await sb.rpc("register_person", { p_code: partyCode, p_name: name, p_pin: pin });
+    $("#go").disabled = false;
+    if (error) { const m = errMsg(error); if (/codice festa/i.test(m)) { partyCode = ""; store.del("fl_code"); closeSheet(); return render(); } return toast(m, 4000); }
+    await loadLive();
+    me = { id: data, code: pin }; store.set("fl_me", me); closeSheet(); tab = "sfide"; render();
+    toast(`Benvenuto ${name.split(" ")[0]}! Ricordati il PIN: ${pin}`, 4500);
+  };
+}
+function askCode(p){
+  openSheet(`<div class="center"><span class="avatar" style="background:${colorFor(p.id)};width:64px;height:64px;font-size:24px;margin:0 auto">${esc(initials(p.name))}</span>
+    <h3 style="margin-top:10px">Ciao ${esc(p.name)}!</h3><p class="muted">Inserisci il tuo PIN</p></div>
+    <input id="code" type="text" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN" style="text-align:center;font-size:24px;letter-spacing:6px">
+    <div class="row" style="margin-top:12px"><button class="btn ghost" style="flex:1" id="no">Indietro</button>
+    <button class="btn siena" style="flex:2" id="go">Entra</button></div>`);
+  const inp = $("#code"); setTimeout(() => inp.focus(), 50);
+  $("#no").onclick = closeSheet;
+  const go = async () => {
+    const code = inp.value.trim(); if (!code) return;
+    $("#go").disabled = true;
+    const { data, error } = await sb.rpc("check_person", { p_person: p.id, p_code: code });
+    $("#go").disabled = false;
+    if (error) return toast(errMsg(error));
+    if (!data) { toast("PIN sbagliato"); inp.select(); return; }
+    me = { id:p.id, code }; store.set("fl_me", me); closeSheet(); tab = "sfide"; render();
+    toast(`Ciao ${p.name.split(" ")[0]}! 👋`);
+  };
+  $("#go").onclick = go; inp.onkeydown = (e) => { if (e.key === "Enter") go(); };
+}
+
+/* ===== VISTA PERSONALE ===== */
+function renderMe(){
+  const p = personById(me.id);
+  $("#hdrRight").innerHTML = `<button class="chip" id="chg"><span class="teamdot" style="background:${colorFor(p.id)}"></span>${esc(p.name)}</button>`;
+  $("#chg").onclick = () => {
+    openSheet(`<h3>Uscire?</h3><p class="muted">Potrai rientrare scegliendo di nuovo il tuo nome.</p>
+      <div class="row" style="margin-top:12px"><button class="btn ghost" style="flex:1" id="no">Annulla</button>
+      <button class="btn bad" style="flex:1" id="yes">Esci</button></div>`);
+    $("#no").onclick = closeSheet;
+    $("#yes").onclick = () => { me = null; store.del("fl_me"); closeSheet(); render(); };
+  };
+  setTabs([
+    { k:"sfide", ic:"🎯", label:"Sfide" },
+    { k:"classifica", ic:"🏆", label:"Classifica" },
+    { k:"galleria", ic:"🖼️", label:"Galleria" }
+  ], tab, (k) => { tab = k; render(); });
+  if (tab === "classifica") return renderBoard(false);
+  if (tab === "galleria") return renderGallery();
+
+  const sc = scores(); const mine = scores(true).find(x => x.id === p.id) || { pts:0, done:0 };
+  const pos = 1 + sc.filter(x => x.pts > mine.pts).length;   // a pari punti, stessa posizione
+  const vis = visibleChallenges();
+  const pend = vis.filter(c => personStatus(p.id, c.id)?.status === "pending").length;
+  const stops = [];
+  vis.forEach(c => { let g = stops.find(x => x.stop === c.stop); if (!g) stops.push(g = { stop:c.stop, items:[] }); g.items.push(c); });
+
+  $("#app").innerHTML = `
+    <div class="hero" style="background:linear-gradient(135deg, #7a1f2b, #3b0d14)">
+      <div class="lbl">I tuoi punti</div>
+      <div class="pts">${mine.pts}</div>
+      <div class="lbl">${mine.done}/${vis.length} sfide fatte${pend ? ` · ${pend} in attesa` : ""}${p.khadem ? " · fuori classifica" : state.leaderboard_hidden ? "" : ` · ${pos}° posto`}</div>
+      <div class="progress"><i style="width:${vis.length ? Math.min(100, Math.round(mine.done / vis.length * 100)) : 0}%"></i></div>
+    </div>
+    ${state.message ? `<div class="banner">📣 ${esc(state.message)}</div>` : ""}
+    <div class="banner" style="background:#f3efe8;border-color:var(--line);color:var(--ink)">💡 Carica la foto o il video e prendi subito i punti! Se la fai con altri, segnali: i punti vanno a tutti. Ogni sfida vale una volta a testa.</div>
+    ${stops.map(g => `
+      <h2 class="sec">📍 ${esc(g.stop)}</h2>
+      ${g.items.map(c => {
+        const s = personStatus(p.id, c.id);
+        let pill = `<span class="pill p-todo">Da fare</span>`;
+        if (s?.status === "pending") pill = `<span class="pill p-pend">⏳ In attesa</span>`;
+        if (s?.status === "approved") pill = `<span class="pill p-ok">✓ +${s.points}</span>`;
+        if (s?.status === "rejected") pill = `<span class="pill p-bad">✗ Riprova</span>`;
+        return `<button class="ch" data-id="${esc(c.id)}">
+          <span class="ico">${c.kind === "video" ? "🎥" : "📷"}</span>
+          <span><span class="t">${esc(c.title)}</span><br><span class="d">${esc(c.description.length > 80 ? c.description.slice(0,78) + "…" : c.description)}</span></span>
+          <span class="r">${pill}<div class="maxp">${c.max_points} pt${c.min_people > 1 ? ` · min ${c.min_people} 👥` : ""}</div></span>
+        </button>`;
+      }).join("")}`).join("")}
+    <p class="center small muted" style="margin-top:20px">Più sfide fai, più sali in classifica. Buona festa! 🥂</p>`;
+  $("#app").querySelectorAll(".ch").forEach(b => b.onclick = () => openChallenge(chById(b.dataset.id)));
+}
+
+function busyIds(chId){
+  // persone che hanno già questa sfida in attesa o approvata
+  const ids = new Set();
+  proofs.filter(p => p.challenge_id === chId && (p.status === "pending" || p.status === "approved"))
+        .forEach(p => proofPeople(p.id).forEach(id => ids.add(id)));
+  return ids;
+}
+
+function openChallenge(c){
+  const s = personStatus(me.id, c.id);
+  const canSend = !s || s.status === "rejected";
+  let statusHtml = "";
+  if (s?.status === "pending") statusHtml = `<div class="banner">⏳ Prova in revisione.<div class="names">Con: ${esc(namesOf(proofPeople(s.id)))}</div></div>`;
+  if (s?.status === "approved") statusHtml = `<div class="banner" style="background:#e3f3e7;border-color:#b7dfc2;color:#0d5323">✓ Fatta: +${s.points} punti a testa<div class="names">Con: ${esc(namesOf(proofPeople(s.id)))}</div></div>`;
+  if (s?.status === "rejected") statusHtml = `<div class="banner" style="background:#fde7e6;border-color:#f5c0bd;color:#8a1512">✗ Prova annullata. Puoi rifarla.</div>`;
+  const prev = s && s.file_path ? mediaHtml(s.file_path, s.file_type) : "";
+
+  openSheet(`
+    <h3>${c.kind === "video" ? "🎥" : "📷"} ${esc(c.title)}</h3>
+    <div class="muted small">📍 ${esc(c.stop)} · <b>${c.max_points} punti a testa</b>${c.min_people > 1 ? ` · minimo ${c.min_people} persone` : ""}</div>
+    <p style="margin:12px 0 0">${esc(c.description)}</p>
+    ${statusHtml}
+    ${!canSend && prev ? `<div class="preview">${prev}</div>` : ""}
+    ${canSend ? `
+      <label class="filebtn">📤 Scegli o scatta ${c.kind === "video" ? "il video" : "la foto"}
+        <input type="file" id="file" accept="image/*,video/*"></label>
+      <div id="pv"></div>
+      <h2 class="sec" style="margin-top:18px">C'era qualcun altro? Segnalo <span id="cnt"></span></h2>
+      <div class="search"><input id="q" type="text" placeholder="🔎 Cerca un nome" autocomplete="off"></div>
+      <div class="plist" id="pl"></div>
+      <textarea id="note" maxlength="300" placeholder="Nota (facoltativa)" style="margin-top:12px"></textarea>
+      <div class="stick">
+        <button class="btn siena block" id="send" disabled>Invia la prova</button>
+        <div id="prog" class="small muted center" style="margin-top:6px"></div>
+        <button class="btn ghost block" id="close" style="margin-top:8px">Chiudi</button>
+      </div>` : `<button class="btn ghost block" id="close" style="margin-top:12px">Chiudi</button>`}`);
+  $("#close").onclick = closeSheet;
+  if (!canSend) return;
+
+  const busy = busyIds(c.id);
+  const sel = new Set([me.id]);
+  let picked = null;
+  const updateBtn = () => {
+    $("#cnt").textContent = c.min_people > 1 ? `(${sel.size}/${c.min_people} min)` : `(${sel.size})`;
+    $("#send").disabled = !(picked && sel.size >= c.min_people);
+    $("#send").textContent = !picked ? "Prima scegli la foto o il video"
+      : sel.size < c.min_people ? `Servono almeno ${c.min_people} persone` : (sel.size > 1 ? `Carica (${sel.size} persone)` : "Carica e prendi i punti");
+  };
+  const draw = () => {
+    const q = ($("#q").value || "").trim().toLowerCase();
+    const list = people.filter(p => p.name.toLowerCase().includes(q))
+      .sort((a,b) => (b.id === me.id) - (a.id === me.id) || sel.has(b.id) - sel.has(a.id) || a.name.localeCompare(b.name));
+    $("#pl").innerHTML = list.map(p => {
+      const isMe = p.id === me.id, dis = busy.has(p.id) && !isMe, on = sel.has(p.id);
+      return `<button class="pitem ${on ? "on" : ""}" data-id="${esc(p.id)}" ${dis || isMe ? "disabled" : ""}>
+        <span class="box">${on ? "✓" : ""}</span><b>${esc(p.name)}</b>
+        ${isMe ? `<span class="why">tu</span>` : dis ? `<span class="why">già fatta</span>` : p.khadem ? `<span class="why">khadem</span>` : ""}</button>`;
+    }).join("");
+    $("#pl").querySelectorAll(".pitem:not([disabled])").forEach(b => b.onclick = () => {
+      const id = b.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); draw();
+    });
+    updateBtn();
+  };
+  $("#q").oninput = draw; draw();
+
+  $("#file").onchange = (e) => {
+    picked = e.target.files[0] || null;
+    if (picked && picked.type.startsWith("video/") && picked.size > CONFIG.MAX_VIDEO_MB * 1024 * 1024){
+      toast(`Video troppo pesante: max 15 secondi!`, 4000);
+      picked = null; e.target.value = "";
+    }
+    $("#pv").innerHTML = picked ? `<div class="preview">${picked.type.startsWith("video/")
+      ? `<video src="${URL.createObjectURL(picked)}" controls playsinline></video>` : `<img src="${URL.createObjectURL(picked)}" alt="">`}</div>` : "";
+    updateBtn();
+  };
+  $("#send").onclick = async () => {
+    if (!picked || sel.size < c.min_people) return;
+    const btn = $("#send"); btn.disabled = true;
+    const prog = $("#prog");
+    try {
+      prog.textContent = "Preparo il file…";
+      const blob = await shrinkImage(picked);
+      const ext = extFor(blob.type || picked.type, picked.name);
+      const path = `${c.id}/${uid()}.${ext}`;
+      prog.textContent = "Caricamento in corso… non chiudere la pagina";
+      const up = await sb.storage.from(CONFIG.BUCKET).upload(path, blob, { contentType: blob.type || picked.type, upsert:false });
+      if (up.error) throw up.error;
+      prog.textContent = "Quasi fatto…";
+      const { error } = await sb.rpc("submit_proof", {
+        p_uploader: me.id, p_code: me.code, p_challenge: c.id, p_people: [...sel],
+        p_path: path, p_type: blob.type || picked.type, p_note: $("#note").value.trim()
+      });
+      if (error) throw error;
+      closeSheet(); toast(`Fatto! +${c.max_points} punti 🎉`);
+      await refresh(true);
+    } catch(e){
+      prog.textContent = ""; btn.disabled = false;
+      const m = errMsg(e);
+      if (/codice personale/i.test(m)) { toast("Codice non valido: rientra"); me = null; store.del("fl_me"); closeSheet(); render(); }
+      else { toast("Invio non riuscito: " + m, 5000); await loadLive(); }
+    }
+  };
+}
+
+function uid(){
+  if (window.crypto?.randomUUID) return crypto.randomUUID();
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
+function extFor(type, name){
+  const map = { "image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/heic":"heic","image/heif":"heif",
+    "video/mp4":"mp4","video/quicktime":"mov","video/webm":"webm","video/3gpp":"3gp" };
+  if (map[type]) return map[type];
+  const m = /\.([a-z0-9]{2,5})$/i.exec(name || ""); return m ? m[1].toLowerCase() : "bin";
+}
+async function shrinkImage(file){
+  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const max = 1280, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    if (k === 1 && file.size < 1.5e6 && file.type === "image/jpeg") return file;
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+    cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+    const out = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.75));
+    return out || file;
+  } catch { return file; }
+}
+function mediaHtml(path, type){
+  const u = esc(fileUrl(path));
+  return (type || "").startsWith("video/") || /\.(mp4|mov|webm|3gp)$/i.test(path)
+    ? `<video src="${u}" controls playsinline preload="none"></video>`
+    : `<img src="${u}" alt="" loading="lazy">`;
+}
+
+/* ===== CLASSIFICA ===== */
+function renderBoard(asAdmin){
+  const hidden = state.leaderboard_hidden && !asAdmin;
+  const list = scores();
+  const top = Math.max(1, ...list.map(x => x.pts));
+  const medals = ["🥇","🥈","🥉"];
+  let pos = 0, prev = null;
+  const html = hidden
+    ? `<div class="card center" style="margin-top:16px;padding:28px 16px"><div style="font-size:48px">🤫</div>
+        <h2 style="font-size:20px;margin-top:6px">Classifica nascosta</h2>
+        <p class="muted">Sarà svelata a fine serata. Continua a fare sfide!</p></div>`
+    : `${asAdmin && state.leaderboard_hidden ? `<div class="banner">👁️ La classifica è nascosta agli invitati: la vedi solo tu.</div>` : ""}
+       <h2 class="sec">Classifica live</h2>
+       ${list.map((t,i) => {
+         if (t.pts !== prev) { pos = i + 1; prev = t.pts; }
+         return `<div class="lb ${me && me.id === t.id && !asAdmin ? "me" : ""}">
+          <div class="pos">${pos <= 3 && t.pts > 0 ? medals[pos-1] : pos}</div>
+          <span class="avatar" style="background:${colorFor(t.id)}">${esc(initials(t.name))}</span>
+          <div style="flex:1;min-width:0">
+            <div class="nm">${esc(t.name)}</div>
+            <div class="small muted">${t.done} sfid${t.done === 1 ? "a" : "e"}</div>
+            <div class="bar"><i style="width:${Math.max(0, Math.round(t.pts / top * 100))}%;background:${colorFor(t.id)}"></i></div>
+          </div>
+          <div class="sc">${t.pts}</div>
+        </div>`; }).join("")}
+       <p class="center small muted">Si aggiorna da sola</p>`;
+  if (asAdmin) return html;
+  $("#app").innerHTML = html;
+}
+
+/* ===== GALLERIA ===== */
+function renderGallery(asAdmin = false){
+  const list = proofs.filter(s => s.status === "approved" && s.file_path && (asAdmin || !iAmKhadem() || !chById(s.challenge_id)?.secret));
+  const isVid = (s) => (s.file_type || "").startsWith("video/") || /\.(mp4|mov|webm|3gp)$/i.test(s.file_path);
+  const photos = list.filter(s => !isVid(s)), videos = list.filter(isVid);
+  const chunk = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
+  const groups = [
+    ...chunk(photos, 20).map((g, i) => ({ ids: g.map(x => x.id), label: `📷 Foto ${i*20+1}–${i*20+g.length}` })),
+    ...chunk(videos, 5).map((g, i) => ({ ids: g.map(x => x.id), label: `🎥 Video ${i*5+1}–${i*5+g.length}` }))
+  ];
+  $("#app").innerHTML = list.length ? `
+    <h2 class="sec">Salva sul telefono</h2>
+    <div class="card">
+      <p class="small muted" style="margin:0 0 10px">Tocca un blocco: prima si prepara, poi tocca <b>Salva</b> e scegli <b>"Salva immagini/video"</b>. Meglio con il Wi-Fi.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">${groups.map((g, i) =>
+        `<button class="btn ghost small dl" data-ids="${g.ids.join(",")}" style="padding:8px 12px">${g.label}</button>`).join("")}</div>
+    </div>
+    <h2 class="sec">Le prove della festa</h2>
+    <div class="grid">${list.map(s => {
+      const c = chById(s.challenge_id) || {};
+      return `<div class="tile">${isVid(s)
+        ? `<video class="m" src="${esc(fileUrl(s.file_path))}" controls playsinline preload="none"></video>`
+        : `<img class="m" src="${esc(fileUrl(s.file_path))}" alt="" loading="lazy">`}
+        <div class="c"><b>${esc(c.title || "")}</b>${esc(namesOf(proofPeople(s.id)))} · +${s.points}
+        <button class="btn ghost small dl" data-ids="${s.id}" style="display:block;width:100%;margin-top:6px;padding:6px">⬇️ Salva</button></div></div>`;
+    }).join("")}</div>` : `<div class="empty">📷<br>Ancora nessuna prova.<br>La prima potrebbe essere la tua!</div>`;
+  $("#app").querySelectorAll(".dl").forEach(b => b.onclick = () => saveFlow(b));
+}
+
+// Salvataggio in due tocchi: 1) scarica i file  2) apre il menu Condividi (iPhone lo vuole subito dopo un tocco)
+const prepared = new Map();
+function fileNameFor(s, blob){
+  const c = chById(s.challenge_id) || { title: "Bonus" };
+  const ext = extFor(blob.type || s.file_type, s.file_path);
+  const base = `${c.title} - ${namesOf(proofPeople(s.id))}`.replace(/[\\/:*?"<>|]+/g, "").slice(0, 90).replace(/[.\s]+$/, "");
+  return `${base}.${ext}`;
+}
+async function saveFlow(btn){
+  const key = btn.dataset.ids;
+  const ready = prepared.get(key);
+  if (ready){ // secondo tocco: condividi / scarica
+    try {
+      if (navigator.canShare && navigator.canShare({ files: ready })) {
+        await navigator.share({ files: ready });
+      } else {
+        ready.forEach(f => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); });
+      }
+      btn.textContent = "✓ Fatto"; prepared.delete(key);
+    } catch(e) {
+      if (e && e.name === "AbortError") return; // menu chiuso
+      toast("Non riuscito: " + errMsg(e), 4000);
+    }
+    return;
+  }
+  const ids = key.split(",");
+  const items = ids.map(id => proofs.find(p => p.id === id)).filter(Boolean);
+  const old = btn.textContent; btn.disabled = true;
+  try {
+    const files = [];
+    for (let i = 0; i < items.length; i++){
+      btn.textContent = items.length > 1 ? `Preparo ${i+1}/${items.length}…` : "Preparo…";
+      const r = await fetch(fileUrl(items[i].file_path));
+      if (!r.ok) throw new Error("download non riuscito");
+      const blob = await r.blob();
+      files.push(new File([blob], fileNameFor(items[i], blob), { type: blob.type || items[i].file_type || "application/octet-stream" }));
+    }
+    prepared.set(key, files);
+    btn.textContent = "💾 Salva ora"; btn.classList.remove("ghost"); btn.classList.add("siena");
+  } catch(e) {
+    btn.textContent = old; toast("Errore: " + errMsg(e), 4000);
+  } finally { btn.disabled = false; }
+}
+
+/* ===== GIUDICE ===== */
+function renderAdmin(){
+  $("#hdrRight").innerHTML = `<span class="chip">🛠️ Pannello</span>`;
+  if (!adminPin){
+    $("#tabs").hidden = true;
+    $("#app").innerHTML = `
+      <div class="card" style="margin-top:16px">
+        <h2 style="font-size:20px">Pannello organizzatore 🎓</h2>
+        <p class="muted">Inserisci il PIN.</p>
+        <input id="pin" type="password" autocomplete="off" placeholder="PIN">
+        <button class="btn block" id="pgo" style="margin-top:12px">Entra</button>
+        <p class="center small" style="margin-top:14px"><a href="#" id="back">← Torna alla pagina dei ragazzi</a></p>
+      </div>`;
+    $("#back").onclick = (e) => { e.preventDefault(); location.hash = ""; };
+    const go = async () => {
+      const p = $("#pin").value.trim(); if (!p) return;
+      const { data, error } = await sb.rpc("is_admin", { p_pin: p });
+      if (error) return toast(errMsg(error));
+      if (!data) return toast("PIN errato");
+      adminPin = p; try { sessionStorage.setItem("fl_pin", p); } catch {}
+      render();
+    };
+    $("#pgo").onclick = go; $("#pin").onkeydown = (e) => { if (e.key === "Enter") go(); };
+    return;
+  }
+  const pending = proofs.filter(s => s.status === "pending").sort((a,b) => new Date(a.created_at) - new Date(b.created_at));
+  setTabs([
+        { k:"classifica", ic:"🏆", label:"Classifica" },
+    { k:"storico", ic:"🗂️", label:"Prove" },
+    { k:"galleria", ic:"🖼️", label:"Galleria" },
+    { k:"impost", ic:"⚙️", label:"Gestione" }
+  ], adminTab, (k) => { adminTab = k; render(); });
+
+  if (adminTab === "classifica") { $("#app").innerHTML = renderBoard(true); return; }
+  if (adminTab === "storico") return renderHistory();
+  if (adminTab === "galleria") return renderGallery(true);
+  if (adminTab === "impost") return renderSettings();
+
+  $("#app").innerHTML = pending.length ? `
+    <h2 class="sec">${pending.length} prov${pending.length === 1 ? "a" : "e"} da valutare · dalla più vecchia</h2>
+    ${pending.map(s => {
+      const c = chById(s.challenge_id) || { max_points:10, title:"?", description:"" };
+      const who = proofPeople(s.id);
+      return `<div class="rev" data-id="${s.id}">
+        <div class="media">${mediaHtml(s.file_path, s.file_type)}</div>
+        <div class="body">
+          <div class="row"><b>${esc(c.title)}</b><span class="muted small">· max ${c.max_points}</span><span class="spacer"></span>
+            <span class="small muted">${new Date(s.created_at).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})}</span></div>
+          <div class="small muted">${esc(c.description)}</div>
+          <div style="margin-top:8px"><b>👥 ${who.length} persone:</b> ${esc(namesOf(who))}</div>
+          <div class="small muted">Caricata da ${esc(personById(s.uploader)?.name || "?")}</div>
+          ${s.note ? `<div class="banner" style="margin-top:8px">💬 ${esc(s.note)}</div>` : ""}
+          <div class="row" style="margin-top:12px">
+            <input class="range" type="range" min="0" max="${c.max_points}" value="${sliderVals[s.id] ?? c.max_points}" step="1">
+            <b class="val" style="width:80px;text-align:right;font-size:18px">${sliderVals[s.id] ?? c.max_points} a testa</b>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn bad act" data-a="rejected" style="flex:1">✗ Rifiuta</button>
+            <button class="btn ok act" data-a="approved" style="flex:2">✓ Approva</button>
+          </div>
+        </div></div>`;
+    }).join("")}` : `<div class="empty" style="padding-top:48px">✅<br>Nessuna prova da valutare.<br><span class="small">Si aggiorna da solo ogni pochi secondi.</span></div>`;
+
+  $("#app").querySelectorAll(".rev").forEach(card => {
+    const r = $(".range", card), v = $(".val", card);
+    r.oninput = () => { v.textContent = r.value + " a testa"; sliderVals[card.dataset.id] = r.value; };
+    card.querySelectorAll(".act").forEach(b => b.onclick = async () => {
+      card.querySelectorAll("button").forEach(x => x.disabled = true);
+      const { error } = await sb.rpc("admin_review", { p_pin: adminPin, p_id: card.dataset.id, p_status: b.dataset.a, p_points: +r.value });
+      if (error) { card.querySelectorAll("button").forEach(x => x.disabled = false); return adminError(error); }
+      toast(b.dataset.a === "approved" ? `Approvata: +${r.value} a testa` : "Rifiutata");
+      await refresh(true);
+    });
+  });
+}
+function adminError(e){
+  const m = errMsg(e); toast(m);
+  if (/PIN/i.test(m)) { adminPin = null; try { sessionStorage.removeItem("fl_pin"); } catch {} render(); }
+}
+function confirmDel(row){
+  const b = $(".undo", row);
+  if (b.dataset.sure) return true;
+  b.dataset.sure = "1"; b.textContent = "Sicuro?"; b.classList.remove("ghost"); b.classList.add("bad");
+  setTimeout(() => { if (b.isConnected){ delete b.dataset.sure; b.textContent = "Elimina"; b.classList.add("ghost"); b.classList.remove("bad"); } }, 3000);
+  return false;
+}
+function renderHistory(){
+  const list = proofs.filter(s => s.status !== "pending");
+  $("#app").innerHTML = list.length ? `
+    <h2 class="sec">Tutte le prove (le più recenti in alto)</h2>
+    ${list.map(s => {
+      const c = s.challenge_id ? chById(s.challenge_id) : null;
+      return `<div class="lb" data-id="${s.id}">
+        <div style="flex:1;min-width:0">
+          <div class="nm">${c ? esc(c.title) : (s.points >= 0 ? "🎁 Bonus" : "⚠️ Malus")}</div>
+          <div class="small muted">${esc(namesOf(proofPeople(s.id)))}${s.note ? " · " + esc(s.note) : ""}</div>
+          ${c && s.file_path ? `<a class="small" href="${esc(fileUrl(s.file_path))}" target="_blank" rel="noopener">vedi prova</a>` : ""}
+        </div>
+        <div style="text-align:right">
+          <div class="sc" style="font-size:18px;color:${s.status === "rejected" ? "var(--bad)" : "inherit"}">${s.status === "rejected" ? "✗" : (s.points > 0 ? "+" : "") + s.points}</div>
+          <button class="btn ghost small undo" style="padding:6px 10px;margin-top:4px">Elimina</button>
+        </div></div>`;
+    }).join("")}` : `<div class="empty">Ancora niente qui.</div>`;
+  $("#app").querySelectorAll(".lb").forEach(row => {
+    $(".undo", row).onclick = async () => {
+      const s = proofs.find(x => x.id === row.dataset.id);
+      if (!confirmDel(row)) return;
+      const { error } = await sb.rpc("admin_delete", { p_pin: adminPin, p_id: s.id });
+      if (error) return adminError(error);
+      toast("Eliminata: punti tolti"); await refresh(true);
+    };
+  });
+}
+function renderSettings(){
+  $("#app").innerHTML = `
+    <h2 class="sec">Bonus / malus a una persona</h2>
+    <div class="card">
+      <select id="bt">${people.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>
+      <input id="bp" type="number" placeholder="Punti (es. 5 o -3)" style="margin-top:10px">
+      <input id="br" type="text" maxlength="200" placeholder="Motivo (es. aiuto, ritardo…)" style="margin-top:10px">
+      <button class="btn siena block" id="bgo" style="margin-top:10px">Assegna</button>
+    </div>
+    <h2 class="sec">Classifica per gli invitati</h2>
+    <div class="card">
+      <div class="row"><div style="flex:1"><b>Nascondi classifica</b><div class="small muted">Per la suspense prima della premiazione. Tu la vedi sempre.</div></div>
+      <button class="btn ${state.leaderboard_hidden ? "ok" : "ghost"}" id="hid">${state.leaderboard_hidden ? "Mostra" : "Nascondi"}</button></div>
+    </div>
+    <h2 class="sec">Messaggio per tutti</h2>
+    <div class="card">
+      <input id="msg" type="text" maxlength="160" value="${esc(state.message)}" placeholder="Es. Tra 10 minuti si taglia la torta!">
+      <div class="row" style="margin-top:10px">
+        <button class="btn ghost" id="mclr" style="flex:1">Cancella</button>
+        <button class="btn" id="mgo" style="flex:2">Pubblica</button></div>
+    </div>
+    <p class="center small" style="margin-top:20px"><a href="#" id="logout">Esci dal pannello</a></p>`;
+  $("#bgo").onclick = async () => {
+    const p = parseInt($("#bp").value, 10);
+    if (!p) return toast("Inserisci i punti");
+    const { error } = await sb.rpc("admin_bonus", { p_pin: adminPin, p_person: $("#bt").value, p_points: p, p_reason: $("#br").value.trim() });
+    if (error) return adminError(error);
+    toast(`${p > 0 ? "+" : ""}${p} a ${personById($("#bt").value).name}`); $("#bp").value = ""; $("#br").value = ""; await refresh(true);
+  };
+  const setState = async (hidden, message) => {
+    const { error } = await sb.rpc("admin_set_state", { p_pin: adminPin, p_hidden: hidden, p_message: message });
+    if (error) return adminError(error);
+    await refresh(true);
+  };
+  $("#hid").onclick = async () => { await setState(!state.leaderboard_hidden, null); toast(state.leaderboard_hidden ? "Classifica nascosta" : "Classifica visibile"); };
+  $("#mgo").onclick = async () => { await setState(null, $("#msg").value.trim()); toast("Messaggio pubblicato"); };
+  $("#mclr").onclick = async () => { await setState(null, ""); toast("Messaggio cancellato"); };
+  $("#logout").onclick = (e) => { e.preventDefault(); adminPin = null; try { sessionStorage.removeItem("fl_pin"); } catch {}; location.hash = ""; };
+}
+
+/* ---------- sheet ---------- */
+function openSheet(html){
+  sheetOpen = true;
+  $("#sheetRoot").innerHTML = `<div class="sheet-bg" id="sbg"><div class="sheet"><div class="grab"></div>${html}</div></div>`;
+  $("#sbg").onclick = (e) => { if (e.target.id === "sbg") closeSheet(); };
+  document.body.style.overflow = "hidden";
+}
+function closeSheet(){
+  sheetOpen = false; $("#sheetRoot").innerHTML = ""; document.body.style.overflow = ""; render();
+}
+
+boot();
+</script>
+</body>
+</html>
